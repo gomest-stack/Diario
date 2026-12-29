@@ -216,7 +216,7 @@
     <div class="header-container">
       <div class="logo-box" onclick="showPortalHome()">
         <img id="header-logo" class="logo-img hidden" alt="Logo da Escola">
-        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v29.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block;"></div>
+        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v30.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block;"></div>
       </div>
       <div id="header-user-nav">
         <button id="btn-header-back" onclick="showPortalHome()" class="btn btn-secondary btn-sm hidden">← Sair / Voltar ao Início</button>
@@ -917,8 +917,12 @@
 
     function initCloudSync() {
       const set = state.settings || {};
-      const dbUrl = (set.firebaseUrl || "https://diarioescolar-f4c11-default-rtdb.firebaseio.com").trim();
-      const apiKey = (set.firebaseApiKey || "AIzaSyDsc9H-_uAoHVHwhRt_yrYmt2FtB_C95v0").trim();
+      let dbUrl = (set.firebaseUrl || "").trim();
+      if (!dbUrl || dbUrl.includes("console.firebase.google.com")) {
+        dbUrl = "https://diarioescolar-f4c11-default-rtdb.firebaseio.com";
+        state.settings.firebaseUrl = dbUrl;
+      }
+      const apiKey = "AIzaSyDsc9H-_uAoHVHwhRt_yrYmt2FtB_C95v0";
 
       if (typeof firebase === 'undefined') {
         updateCloudStatusUI(false, "⚠ Modo Local");
