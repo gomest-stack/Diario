@@ -216,7 +216,7 @@
     <div class="header-container">
       <div class="logo-box" onclick="showPortalHome()">
         <img id="header-logo" class="logo-img hidden" alt="Logo da Escola">
-        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v27.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block;"></div>
+        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v28.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block;"></div>
       </div>
       <div id="header-user-nav">
         <button id="btn-header-back" onclick="showPortalHome()" class="btn btn-secondary btn-sm hidden">← Sair / Voltar ao Início</button>
@@ -595,6 +595,11 @@
             <label>Imagem de Fundo do Site</label>
             <input type="file" id="set-school-bg" accept="image/*">
             <div id="preview-bg-box" style="margin-top:8px;"></div>
+          </div>
+          <div class="form-group" style="margin-top:16px; border-top:1px solid #e2e8f0; padding-top:16px;">
+            <label style="color:#6d28d9; font-size:0.95rem; font-weight:700;">🌐 URL do Firebase Realtime Database (Sincronização Nuvem Multi-Dispositivos)</label>
+            <input type="text" id="set-firebase-url" placeholder="Ex: https://seu-projeto-default-rtdb.firebaseio.com">
+            <small style="color:#64748b; font-size:0.8rem; display:block; margin-top:4px;">Cole aqui a URL copiada do Firebase Realtime Database para sincronizar computadores e celulares em tempo real.</small>
           </div>
           <button type="submit" class="btn btn-success">💾 Salvar Personalizações</button>
           <button type="button" onclick="resetSettingsDefaults()" class="btn btn-secondary" style="margin-left:8px;">Restaurar Padrão</button>
@@ -3019,6 +3024,8 @@
     function renderSettingsForm() {
       const set = state.settings || {};
       document.getElementById('set-school-name').value = set.schoolName || "Sistema de Ensino";
+      const firebaseUrlEl = document.getElementById('set-firebase-url');
+      if (firebaseUrlEl) firebaseUrlEl.value = set.firebaseUrl || "";
       const logoBox = document.getElementById('preview-logo-box');
       logoBox.innerHTML = set.schoolLogo ? `<img src="${set.schoolLogo}" style="max-height:60px;">` : '<em>Nenhuma logo personalizada configurada.</em>';
       const bgBox = document.getElementById('preview-bg-box');
@@ -3028,10 +3035,12 @@
     function handleSaveSettings(e) {
       e.preventDefault();
       const schoolName = document.getElementById('set-school-name').value.trim();
+      const firebaseUrl = document.getElementById('set-firebase-url') ? document.getElementById('set-firebase-url').value.trim() : "";
       const logoFile = document.getElementById('set-school-logo').files[0];
       const bgFile = document.getElementById('set-school-bg').files[0];
 
       state.settings.schoolName = schoolName;
+      state.settings.firebaseUrl = firebaseUrl;
 
       const processBg = () => {
         if (bgFile) {
