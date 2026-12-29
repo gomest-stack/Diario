@@ -216,7 +216,7 @@
     <div class="header-container">
       <div class="logo-box" onclick="showPortalHome()">
         <img id="header-logo" class="logo-img hidden" alt="Logo da Escola">
-        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v28.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block;"></div>
+        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v29.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block;"></div>
       </div>
       <div id="header-user-nav">
         <button id="btn-header-back" onclick="showPortalHome()" class="btn btn-secondary btn-sm hidden">← Sair / Voltar ao Início</button>
@@ -771,7 +771,7 @@
 
   <script>
     // BANCO DE DADOS INICIAL E LOCALSTORAGE (VERSÃO V9)
-    const INITIAL_SETTINGS = { schoolName: "Sistema de Ensino", schoolLogo: null, bgImage: null };
+    const INITIAL_SETTINGS = { schoolName: "Sistema de Ensino", schoolLogo: null, bgImage: null, firebaseUrl: "https://diarioescolar-f4c11-default-rtdb.firebaseio.com", firebaseApiKey: "AIzaSyDsc9H-_uAoHVHwhRt_yrYmt2FtB_C95v0" };
 
     const INITIAL_GLOBAL_STUDENTS = [
       { id: "gst-1", name: "Thyago Gomes Barreto", code: "2026001", photo: null }
@@ -917,8 +917,8 @@
 
     function initCloudSync() {
       const set = state.settings || {};
-      const dbUrl = (set.firebaseUrl || "https://diario-escolar-digital-default-rtdb.firebaseio.com").trim();
-      const apiKey = (set.firebaseApiKey || "").trim();
+      const dbUrl = (set.firebaseUrl || "https://diarioescolar-f4c11-default-rtdb.firebaseio.com").trim();
+      const apiKey = (set.firebaseApiKey || "AIzaSyDsc9H-_uAoHVHwhRt_yrYmt2FtB_C95v0").trim();
 
       if (typeof firebase === 'undefined') {
         updateCloudStatusUI(false, "⚠ Modo Local");
@@ -930,8 +930,15 @@
       }
 
       try {
-        const config = { databaseURL: dbUrl };
-        if (apiKey) config.apiKey = apiKey;
+        const config = {
+          apiKey: apiKey,
+          authDomain: "diarioescolar-f4c11.firebaseapp.com",
+          databaseURL: dbUrl,
+          projectId: "diarioescolar-f4c11",
+          storageBucket: "diarioescolar-f4c11.firebasestorage.app",
+          messagingSenderId: "195915304830",
+          appId: "1:195915304830:web:5cc8ab78d815426840ed2f"
+        };
 
         if (!firebase.apps.length) firebaseApp = firebase.initializeApp(config);
         else firebaseApp = firebase.apps[0];
@@ -954,11 +961,13 @@
             updateCloudStatusUI(true, "🟢 Conectado à Nuvem");
           }
         }, (error) => {
+          console.error("Firebase Sync Error:", error);
           isCloudListenerAttached = false;
           updateCloudStatusUI(false, "🔴 Modo Local");
         });
 
       } catch (err) {
+        console.error("Firebase Init Error:", err);
         isCloudListenerAttached = false;
         updateCloudStatusUI(false, "⚠ Modo Local");
       }
