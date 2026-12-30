@@ -216,7 +216,7 @@
     <div class="header-container">
       <div class="logo-box" onclick="showPortalHome()">
         <img id="header-logo" class="logo-img hidden" alt="Logo da Escola">
-        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v30.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block;"></div>
+        <div id="header-school-name" class="logo-text">🎓 Sistema de Ensino <span style="font-size:0.75rem; background:#6d28d9; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-weight:600;">v31.0</span></div><div class="cloud-status-indicator" style="margin-left:12px; display:inline-block; cursor:pointer;" onclick="showCloudDiagnostics()" title="Clique para ver detalhes do status de conexão em nuvem"></div>
       </div>
       <div id="header-user-nav">
         <button id="btn-header-back" onclick="showPortalHome()" class="btn btn-secondary btn-sm hidden">← Sair / Voltar ao Início</button>
@@ -602,7 +602,7 @@
             <small style="color:#64748b; font-size:0.8rem; display:block; margin-top:4px;">Cole aqui a URL copiada do Firebase Realtime Database para sincronizar computadores e celulares em tempo real.</small>
           </div>
           <button type="submit" class="btn btn-success">💾 Salvar Personalizações</button>
-          <button type="button" onclick="resetSettingsDefaults()" class="btn btn-secondary" style="margin-left:8px;">Restaurar Padrão</button>
+          <button type="button" onclick="resetSettingsDefaults()" class="btn btn-secondary" style="margin-left:8px;">Restaurar Padrão</button><button type="button" onclick="showCloudDiagnostics()" class="btn btn-secondary" style="margin-left:8px;">📡 Diagnóstico em Nuvem</button>
         </form>
       </div>
 
@@ -915,6 +915,37 @@
     let isCloudSynced = false;
     let isSyncingFromCloud = false;
 
+    function showCloudDiagnostics() {
+      const isConnected = isCloudSynced;
+      const dbUrl = (state.settings && state.settings.firebaseUrl) || "https://diarioescolar-f4c11-default-rtdb.firebaseio.com";
+      const err = window._lastCloudError || "Nenhum erro registrado. O Firebase está respondendo normalmente.";
+
+      const statusHtml = isConnected 
+        ? `<div style="background:#dcfce7; color:#15803d; border:1px solid #bbf7d0; padding:12px; border-radius:6px; font-weight:700; margin-bottom:12px;">🟢 Status: CONECTADO E SINCRONIZADO COM A NUVEM</div>`
+        : `<div style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; padding:12px; border-radius:6px; font-weight:700; margin-bottom:12px;">🔴 Status: NÃO CONECTADO (MODO LOCAL)</div>`;
+
+      const contentHtml = `
+        ${statusHtml}
+        <div style="font-size:0.88rem; color:#334155; line-height:1.6;">
+          <p><strong>URL do Banco Firebase:</strong> <code>${dbUrl}</code></p>
+          <p><strong>Diagnóstico Técnico:</strong><br><code style="background:#f1f5f9; padding:8px; display:block; border-radius:4px; margin-top:4px; word-break:break-all; color:#b91c1c;">${err}</code></p>
+          <hr style="margin:12px 0; border:0; border-top:1px solid #e2e8f0;">
+          <p><strong>Como resolver se o status estiver vermelho:</strong></p>
+          <ol style="margin-left:20px; font-size:0.85rem;">
+            <li>Acesse o <strong>Firebase Console</strong> ➔ <strong>Realtime Database</strong> ➔ aba <strong>Regras</strong>.</li>
+            <li>Altere as regras para <code>".read": true</code> e <code>".write": true</code> e clique em <strong>Publicar</strong>.</li>
+            <li>Certifique-se de que seu celular/PC está conectado à internet.</li>
+          </ol>
+        </div>
+      `;
+
+      showCustomModal("📡 Diagnóstico de Conexão em Nuvem", contentHtml, () => {
+        isCloudListenerAttached = false;
+        initCloudSync();
+        showToast("🔄 Tentando reconectar à nuvem...");
+      }, "🔄 Tentar Reconectar Agora", false);
+    }
+
     function initCloudSync() {
       const set = state.settings || {};
       let dbUrl = (set.firebaseUrl || "").trim();
@@ -924,12 +955,18 @@
       }
       const apiKey = "AIzaSyDsc9H-_uAoHVHwhRt_yrYmt2FtB_C95v0";
 
-      if (typeof firebase === 'undefined') {
-        updateCloudStatusUI(false, "⚠ Modo Local");
+      if (typeof firebase === 'undefined' || typeof firebase.database !== 'function') {
+        updateCloudStatusUI(false, "⏳ Carregando Firebase...");
+        if (!window._firebaseRetryTimer) {
+          window._firebaseRetryTimer = setTimeout(() => {
+            window._firebaseRetryTimer = null;
+            initCloudSync();
+          }, 1000);
+        }
         return;
       }
 
-      if (isCloudListenerAttached && activeDbUrl === dbUrl) {
+      if (isCloudListenerAttached && activeDbUrl === dbUrl && firebaseDb) {
         return;
       }
 
@@ -954,26 +991,34 @@
 
         activeDbUrl = dbUrl;
         isCloudListenerAttached = true;
+        updateCloudStatusUI(false, "⏳ Sincronizando com a Nuvem...");
 
         firebaseDb.ref("diario_escola_data_v10").on("value", (snapshot) => {
           const val = snapshot.val();
+          window._lastCloudError = null;
           if (val) {
             onCloudDataReceived(val);
             updateCloudStatusUI(true, "🟢 Conectado à Nuvem");
           } else {
             syncDataToCloud();
-            updateCloudStatusUI(true, "🟢 Conectado à Nuvem");
+            updateCloudStatusUI(true, "🟢 Conectado à Nuvem (Novo Banco)");
           }
         }, (error) => {
           console.error("Firebase Sync Error:", error);
+          window._lastCloudError = error.message || String(error);
           isCloudListenerAttached = false;
-          updateCloudStatusUI(false, "🔴 Modo Local");
+          if (error.code === 'PERMISSION_DENIED' || (error.message && error.message.includes('Permission denied'))) {
+            updateCloudStatusUI(false, "🔴 Regras do Firebase Bloqueadas");
+          } else {
+            updateCloudStatusUI(false, "🔴 Erro no Firebase");
+          }
         });
 
       } catch (err) {
         console.error("Firebase Init Error:", err);
+        window._lastCloudError = err.message || String(err);
         isCloudListenerAttached = false;
-        updateCloudStatusUI(false, "⚠ Modo Local");
+        updateCloudStatusUI(false, "⚠ Falha na Inicialização");
       }
     }
 
@@ -997,9 +1042,20 @@
         mural: state.mural,
         historyRequests: state.historyRequests || [],
         profileUpdateRequests: state.profileUpdateRequests || [],
+        evaluations: state.evaluations || [],
         updatedAt: new Date().toISOString()
       };
-      firebaseDb.ref("diario_escola_data_v10").set(payload).catch(err => {});
+      firebaseDb.ref("diario_escola_data_v10").set(payload).then(() => {
+        updateCloudStatusUI(true, "🟢 Conectado à Nuvem");
+      }).catch(err => {
+        console.error("Firebase Set Error:", err);
+        window._lastCloudError = err.message || String(err);
+        if (err.code === 'PERMISSION_DENIED' || (err.message && err.message.includes('Permission denied'))) {
+          updateCloudStatusUI(false, "🔴 Regras do Firebase Bloqueadas");
+        } else {
+          updateCloudStatusUI(false, "🔴 Erro ao Gravar na Nuvem");
+        }
+      });
     }
 
     function onCloudDataReceived(cloudVal) {
